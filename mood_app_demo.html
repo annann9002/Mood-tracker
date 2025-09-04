@@ -1,0 +1,276 @@
+
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Ứng dụng hỗ trợ tâm lý học sinh - Demo</title>
+  <style>
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; margin: 0; padding: 20px; background: #f7f7fb; color: #111827; }
+    .container { max-width: 980px; margin: 0 auto; }
+    header { display:flex; justify-content:space-between; align-items:center; gap:16px; }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .card { background:#fff; border-radius:12px; padding:16px; box-shadow: 0 6px 18px rgba(15,23,42,0.06); margin-top:16px; }
+    label { font-size:0.9rem; color:#374151; display:block; margin-bottom:6px; }
+    input[type="date"], textarea, input[type="range"] { width:100%; padding:8px; border-radius:8px; border:1px solid #e5e7eb; }
+    textarea { resize:vertical; }
+    .row { display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
+    .actions { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+    button { padding:8px 12px; border-radius:10px; border:0; background:#111827; color:white; cursor:pointer; }
+    .btn-secondary { background:#fff; border:1px solid #e5e7eb; color:#111827; }
+    table { width:100%; border-collapse:collapse; margin-top:12px; }
+    th, td { text-align:left; padding:8px; border-bottom:1px solid #f1f5f9; font-size:0.9rem; }
+    .mood-badge { display:inline-flex; align-items:center; gap:6px; padding:6px 8px; border-radius:999px; font-weight:600; }
+    .mood-1 { background:#fff1f2; color:#b91c1c; border:1px solid #fecaca; }
+    .mood-2 { background:#fff7ed; color:#92400e; border:1px solid #ffd8a8; }
+    .mood-3 { background:#fefce8; color:#92400e; border:1px solid #fef3c7; }
+    .mood-4 { background:#ecfdf5; color:#065f46; border:1px solid #bbf7d0; }
+    .mood-5 { background:#ecfeff; color:#075985; border:1px solid #bbf7ff; }
+    .small { font-size:0.85rem; color:#6b7280; }
+    @media (max-width:700px){ .row { grid-template-columns: 1fr; } header { flex-direction:column; align-items:flex-start; gap:8px; } }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Ứng dụng hỗ trợ tâm lý học sinh — Demo</h1>
+        <div class="small">Ghi nhận — phân tích — phản hồi cảm xúc hằng ngày (lưu local trên trình duyệt)</div>
+      </div>
+      <div>
+        <div class="small">Phiên bản demo — tải xuống và mở file trên trình duyệt để dùng</div>
+      </div>
+    </header>
+
+    <section class="card" id="journal">
+      <h2 style="margin:0 0 12px 0">Nhật ký cảm xúc</h2>
+      <div class="row">
+        <div>
+          <label>Ngày</label>
+          <input type="date" id="date" />
+        </div>
+        <div>
+          <label>Mức độ cảm xúc <span id="moodLabel" style="font-weight:700;margin-left:8px">3 😐</span></label>
+          <input type="range" id="mood" min="1" max="5" step="1" value="3" />
+        </div>
+      </div>
+      <div style="margin-top:12px;">
+        <label>Ghi chú (ngắn)</label>
+        <textarea id="note" rows="2" placeholder="Ví dụ: Kiểm tra môn Toán, mâu thuẫn bạn bè..."></textarea>
+      </div>
+      <div class="actions">
+        <button id="saveBtn">Lưu</button>
+        <button id="cancelEdit" class="btn-secondary" style="display:none">Hủy sửa</button>
+        <button id="exportCSV" class="btn-secondary">Xuất CSV</button>
+        <button id="exportJSON" class="btn-secondary">Xuất JSON</button>
+        <label class="btn-secondary" style="padding:8px 10px; cursor:pointer;">
+          Nhập JSON <input type="file" id="importJSON" accept="application/json" style="display:none" />
+        </label>
+      </div>
+
+      <div id="tableWrap" style="margin-top:12px;">
+        <table id="entriesTable" aria-live="polite">
+          <thead><tr><th>Ngày</th><th>Cảm xúc</th><th>Ghi chú</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" id="analytics" style="margin-top:18px;">
+      <h2 style="margin:0 0 12px 0">Phân tích</h2>
+      <div style="display:grid;grid-template-columns:1fr 320px;gap:12px;">
+        <div class="card" style="padding:12px;">
+          <h3 style="margin:0 0 8px 0;font-size:1rem">Diễn biến cảm xúc</h3>
+          <canvas id="lineChart" height="140"></canvas>
+        </div>
+        <div class="card" style="padding:12px;">
+          <h3 style="margin:0 0 8px 0;font-size:1rem">Phân bố</h3>
+          <canvas id="doughnutChart" height="140"></canvas>
+          <div class="small" style="margin-top:8px">Gợi ý: chú ý nếu điểm giảm liên tục hoặc nhiều ghi chú liên quan thi cử/giấc ngủ.</div>
+        </div>
+      </div>
+    </section>
+
+    <footer style="margin-top:18px" class="small">Dự án STEM — Demo lưu cục bộ. Chỉ chia sẻ khi có đồng thuận của học sinh.</footer>
+  </div>
+
+<script>
+(function(){
+  const STORAGE_KEY = 'moodEntries.v1';
+  const emojis = {1:'😞',2:'😕',3:'😐',4:'🙂',5:'😄'};
+  const dateInput = document.getElementById('date');
+  const moodInput = document.getElementById('mood');
+  const moodLabel = document.getElementById('moodLabel');
+  const noteInput = document.getElementById('note');
+  const saveBtn = document.getElementById('saveBtn');
+  const entriesTableBody = document.querySelector('#entriesTable tbody');
+  const exportCSV = document.getElementById('exportCSV');
+  const exportJSON = document.getElementById('exportJSON');
+  const importJSON = document.getElementById('importJSON');
+  const cancelEdit = document.getElementById('cancelEdit');
+
+  const lineCtx = document.getElementById('lineChart').getContext('2d');
+  const doughnutCtx = document.getElementById('doughnutChart').getContext('2d');
+
+  function formatDateISO(d=new Date()){
+    const tzOffset = d.getTimezoneOffset();
+    const local = new Date(d.getTime() - tzOffset*60000);
+    return local.toISOString().slice(0,10);
+  }
+
+  dateInput.value = formatDateISO();
+  moodInput.addEventListener('input', ()=> {
+    moodLabel.textContent = moodInput.value + ' ' + emojis[moodInput.value];
+  });
+
+  let entries = load();
+
+  let editingIndex = -1;
+
+  function saveEntry(){
+    const date = dateInput.value;
+    const mood = Number(moodInput.value);
+    const note = noteInput.value.trim();
+    if(!date) { alert('Chọn ngày'); return; }
+    const newEntry = { date, mood, note };
+    if(editingIndex >= 0){
+      entries[editingIndex] = newEntry;
+      editingIndex = -1;
+      cancelEdit.style.display = 'none';
+      saveBtn.textContent = 'Lưu';
+    } else {
+      const existing = entries.findIndex(e=>e.date===date);
+      if(existing>=0){
+        if(!confirm('Đã có mục cho ngày này. Ghi đè?')) return;
+        entries[existing] = newEntry;
+      } else {
+        entries.push(newEntry);
+      }
+    }
+    persist();
+    render();
+  }
+
+  function persist(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(entries)); }
+
+  function load(){
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) { return []; }
+  }
+
+  function render(){
+    // sort by date asc
+    const sorted = entries.slice().sort((a,b)=> a.date.localeCompare(b.date));
+    entriesTableBody.innerHTML = '';
+    for(let i=sorted.length-1;i>=0;i--){
+      const e = sorted[i];
+      const tr = document.createElement('tr');
+      const tdDate = document.createElement('td'); tdDate.textContent = e.date;
+      const tdMood = document.createElement('td');
+      const span = document.createElement('span');
+      span.className = 'mood-badge mood-' + e.mood;
+      span.textContent = e.mood + ' ' + (emojis[e.mood]||'');
+      tdMood.appendChild(span);
+      const tdNote = document.createElement('td'); tdNote.textContent = e.note || '';
+      const tdAct = document.createElement('td');
+      const editBtn = document.createElement('button'); editBtn.className='btn-secondary'; editBtn.style.marginRight='6px'; editBtn.textContent='Sửa';
+      const delBtn = document.createElement('button'); delBtn.className='btn-secondary'; delBtn.textContent='Xóa';
+      editBtn.addEventListener('click', ()=> {
+        // find original index in entries
+        const idx = entries.findIndex(x=>x.date===e.date && x.mood===e.mood && x.note===e.note);
+        if(idx>=0){ editingIndex = idx; dateInput.value = e.date; moodInput.value = e.mood; moodLabel.textContent = e.mood + ' ' + emojis[e.mood]; noteInput.value = e.note || ''; cancelEdit.style.display='inline-block'; saveBtn.textContent='Cập nhật'; window.scrollTo({top:0,behavior:'smooth'}); }
+      });
+      delBtn.addEventListener('click', ()=> {
+        if(confirm('Xóa mục này?')) {
+          entries = entries.filter(x=>!(x.date===e.date && x.mood===e.mood && x.note===e.note));
+          persist(); render();
+        }
+      });
+      tdAct.appendChild(editBtn); tdAct.appendChild(delBtn);
+      tr.appendChild(tdDate); tr.appendChild(tdMood); tr.appendChild(tdNote); tr.appendChild(tdAct);
+      entriesTableBody.appendChild(tr);
+    }
+    updateCharts();
+  }
+
+  saveBtn.addEventListener('click', saveEntry);
+  cancelEdit.addEventListener('click', ()=>{
+    editingIndex = -1; cancelEdit.style.display='none'; saveBtn.textContent='Lưu'; dateInput.value = formatDateISO(); moodInput.value=3; moodLabel.textContent='3 ' + emojis[3]; noteInput.value='';
+  });
+
+  exportCSV.addEventListener('click', ()=>{
+    const sorted = entries.slice().sort((a,b)=>a.date.localeCompare(b.date));
+    const header = ['date','mood','note'];
+    const lines = [header.join(',')];
+    sorted.forEach(r=>{
+      const safe = '\"' + (r.note||'').replace(/\"/g,'\"\"') + '\"';
+      lines.push([r.date, r.mood, safe].join(','));
+    });
+    const blob = new Blob([lines.join('\\n')], {type:'text/csv;charset=utf-8;'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href=url; a.download = 'mood-data.csv'; a.click(); URL.revokeObjectURL(url);
+  });
+
+  exportJSON.addEventListener('click', ()=>{
+    const sorted = entries.slice().sort((a,b)=>a.date.localeCompare(b.date));
+    const blob = new Blob([JSON.stringify(sorted,null,2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href=url; a.download = 'mood-data.json'; a.click(); URL.revokeObjectURL(url);
+  });
+
+  importJSON.addEventListener('change', (ev)=>{
+    const file = ev.target.files && ev.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const arr = JSON.parse(reader.result);
+        if(Array.isArray(arr)){
+          entries = arr.filter(x=>x && x.date && x.mood);
+          persist(); render(); alert('Nhập thành công: ' + entries.length + ' mục.');
+        } else alert('Tệp JSON không đúng định dạng.');
+      } catch (e){ alert('Không thể đọc tệp JSON'); }
+    };
+    reader.readAsText(file);
+    // reset input
+    ev.target.value = '';
+  });
+
+  // Charts
+  let lineChart = null, doughnutChart = null;
+  function updateCharts(){
+    const sorted = entries.slice().sort((a,b)=>a.date.localeCompare(b.date));
+    const labels = sorted.map(e=>e.date);
+    const data = sorted.map(e=>e.mood);
+    const dist = [0,0,0,0,0];
+    sorted.forEach(e=>{ dist[(e.mood||1)-1]++; });
+
+    if(lineChart) { lineChart.data.labels = labels; lineChart.data.datasets[0].data = data; lineChart.update(); }
+    else {
+      lineChart = new Chart(lineCtx, {
+        type:'line',
+        data: { labels, datasets:[{ label:'Điểm cảm xúc', data, tension:0.25, fill:false, pointRadius:4 }] },
+        options: { scales: { y: { min:1, max:5, ticks: { stepSize:1 } } } }
+      });
+    }
+
+    if(doughnutChart) { doughnutChart.data.datasets[0].data = dist; doughnutChart.update(); }
+    else {
+      doughnutChart = new Chart(doughnutCtx, {
+        type:'doughnut',
+        data: { labels: ['1 - Rất buồn','2 - Buồn','3 - Bình thường','4 - Vui','5 - Rất vui'], datasets:[{ data: dist }] },
+        options: { plugins: { legend: { position:'bottom' } } }
+      });
+    }
+  }
+
+  // initial render
+  render();
+
+})();
+</script>
+</body>
+</html>
